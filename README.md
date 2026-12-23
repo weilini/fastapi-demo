@@ -1,49 +1,63 @@
 # Task Manager API
 
-[FastAPI CI](https://github.com/weilini/fastapi-demo/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/weilini/fastapi-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/weilini/fastapi-demo/actions/workflows/ci.yml)
 
-A simple REST API built with FastAPI — my first Software Engineering project.
+A REST API for managing tasks, built with FastAPI, with user registration and JWT login.
 
- **Live API Demo:** [https://fastapi-demo-hbqh.onrender.com/docs](https://fastapi-demo-hbqh.onrender.com/docs)
-
-
+**Live demo:** [fastapi-demo-hbqh.onrender.com/docs](https://fastapi-demo-hbqh.onrender.com/docs). It runs on a free server that sleeps when idle, so the first request can take about a minute.
 
 ## Endpoints
 
-- `GET /` — root
-- `GET /health` — health check
-- `GET /tasks` — list all tasks
-- `GET /tasks/{id}` — get one task
-- `POST /tasks` — create a task
-- `PUT /tasks/{id}` — update a task
-- `DELETE /tasks/{id}` — delete a task
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/` | Welcome message |
+| `GET` | `/health` | Health check |
+| `POST` | `/register` | Create a user |
+| `POST` | `/login` | Get an access token, valid for 30 minutes |
+| `GET` | `/me` | Current user (needs a token) |
+| `GET` | `/tasks` | List all tasks |
+| `GET` | `/tasks/{id}` | Get one task |
+| `POST` | `/tasks` | Create a task |
+| `PUT` | `/tasks/{id}` | Update a task |
+| `DELETE` | `/tasks/{id}` | Delete a task |
 
-## Tech Stack
+The task endpoints do not need a token yet, and tasks are shared between all users.
 
-- FastAPI — modern Python web framework
-- Pydantic — data validation
-- Uvicorn — ASGI server
-- pytest + TestClient — 9 automated tests
+## Security
 
-## Setup
+- Passwords are stored as bcrypt hashes.
+- Tokens are signed with a key read from the `SECRET_KEY` environment variable. The app does not start without it.
+- An earlier version had the signing key in the source code, so anyone could have forged a token. A regression test now checks that tokens signed with that old key are rejected.
 
+## Tech stack
+
+FastAPI, Pydantic, SQLAlchemy, SQLite, PyJWT, pytest, Docker, GitHub Actions, Render
+
+## Run it locally
+
+```bash
+git clone https://github.com/weilini/fastapi-demo.git
+cd fastapi-demo
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 export SECRET_KEY=$(openssl rand -hex 32)
 uvicorn main:app --reload
+```
 
-Server runs at http://127.0.0.1:8000
-API docs at http://127.0.0.1:8000/docs
+The interactive API docs are then at http://127.0.0.1:8000/docs.
 
-## Run tests
+With Docker:
 
-pytest test_main.py -v
+```bash
+docker build -t fastapi-demo .
+docker run -p 8000:8000 -e SECRET_KEY=$(openssl rand -hex 32) fastapi-demo
+```
 
-## What I learned
+## Tests
 
-- FastAPI routing (GET, POST, PUT, DELETE)
-- Pydantic models for request/response validation
-- Path parameters and error handling (HTTPException)
-- Automatic OpenAPI documentation
-- Testing FastAPI apps with pytest + TestClient
+```bash
+pytest
+```
+
+12 tests cover the task endpoints, error responses, login and token checks. They use a separate test database and run in CI on every push to `main`.
