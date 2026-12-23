@@ -30,6 +30,7 @@ A simple REST API built with FastAPI — my first Software Engineering project.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+export SECRET_KEY=$(openssl rand -hex 32)
 uvicorn main:app --reload
 
 Server runs at http://127.0.0.1:8000
