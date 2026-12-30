@@ -90,6 +90,26 @@ def get_current_user(
     return user
 
 
+def get_own_task(
+    task_id: int,
+    current_user: UserDB = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TaskDB:
+    """Return the task if it belongs to the current user.
+
+    Someone else's task gives the same 404 as a missing one, so the
+    response does not reveal which task ids exist.
+    """
+    task = (
+        db.query(TaskDB)
+        .filter(TaskDB.id == task_id, TaskDB.owner_id == current_user.id)
+        .first()
+    )
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+
 # --- Root + health ---
 
 @app.get("/")
@@ -142,21 +162,25 @@ def get_me(current_user: UserDB = Depends(get_current_user)):
 # --- Task endpoints ---
 
 @app.get("/tasks", response_model=list[TaskResponse])
-def list_tasks(db: Session = Depends(get_db)):
-    return db.query(TaskDB).all()
+def list_tasks(
+    current_user: UserDB = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return db.query(TaskDB).filter(TaskDB.owner_id == current_user.id).all()
 
 
 @app.get("/tasks/{task_id}", response_model=TaskResponse)
-def get_task(task_id: int, db: Session = Depends(get_db)):
-    task = db.query(TaskDB).filter(TaskDB.id == task_id).first()
-    if not task:
-        raise HTTPException(status_code=404, detail="Task not found")
+def get_task(task: TaskDB = Depends(get_own_task)):
     return task
 
 
 @app.post("/tasks", response_model=TaskResponse, status_code=201)
-def create_task(task: TaskCreate, db: Session = Depends(get_db)):
-    db_task = TaskDB(title=task.title, done=task.done)
+def create_task(
+    task: TaskCreate,
+    current_user: UserDB = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    db_task = TaskDB(title=task.title, done=task.done, owner_id=current_user.id)
     db.add(db_task)
     db.commit()
     db.refresh(db_task)
@@ -164,10 +188,11 @@ def create_task(task: TaskCreate, db: Session = Depends(get_db)):
 
 
 @app.put("/tasks/{task_id}", response_model=TaskResponse)
-def update_task(task_id: int, update: TaskUpdate, db: Session = Depends(get_db)):
-    task = db.query(TaskDB).filter(TaskDB.id == task_id).first()
-    if not task:
-        raise HTTPException(status_code=404, detail="Task not found")
+def update_task(
+    update: TaskUpdate,
+    task: TaskDB = Depends(get_own_task),
+    db: Session = Depends(get_db),
+):
     if update.title is not None:
         task.title = update.title
     if update.done is not None:
@@ -178,10 +203,9 @@ def update_task(task_id: int, update: TaskUpdate, db: Session = Depends(get_db))
 
 
 @app.delete("/tasks/{task_id}", status_code=204)
-def delete_task(task_id: int, db: Session = Depends(get_db)):
-    task = db.query(TaskDB).filter(TaskDB.id == task_id).first()
-    if not task:
-        raise HTTPException(status_code=404, detail="Task not found")
+def delete_task(
+    task: TaskDB = Depends(get_own_task),
+    db: Session = Depends(get_db),
+):
     db.delete(task)
     db.commit()
-    return None

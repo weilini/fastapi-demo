@@ -42,6 +42,16 @@ def client():
     return TestClient(app)
 
 
+@pytest.fixture
+def user_client(client):
+    """A client that is logged in."""
+    user = {"username": "alice", "password": "example-password"}
+    client.post("/register", json=user)
+    token = client.post("/login", data=user).json()["access_token"]
+    client.headers["Authorization"] = f"Bearer {token}"
+    return client
+
+
 def test_root(client):
     r = client.get("/")
     assert r.status_code == 200
@@ -54,14 +64,14 @@ def test_health(client):
     assert r.json() == {"status": "ok"}
 
 
-def test_list_empty(client):
-    r = client.get("/tasks")
+def test_list_empty(user_client):
+    r = user_client.get("/tasks")
     assert r.status_code == 200
     assert r.json() == []
 
 
-def test_create_task(client):
-    r = client.post("/tasks", json={"title": "Buy milk"})
+def test_create_task(user_client):
+    r = user_client.post("/tasks", json={"title": "Buy milk"})
     assert r.status_code == 201
     body = r.json()
     assert body["title"] == "Buy milk"
@@ -69,42 +79,42 @@ def test_create_task(client):
     assert "id" in body
 
 
-def test_create_task_missing_title(client):
-    r = client.post("/tasks", json={"done": True})
+def test_create_task_missing_title(user_client):
+    r = user_client.post("/tasks", json={"done": True})
     assert r.status_code == 422
 
 
-def test_get_task_by_id(client):
-    client.post("/tasks", json={"title": "Task A"})
-    r2 = client.post("/tasks", json={"title": "Task B"})
+def test_get_task_by_id(user_client):
+    user_client.post("/tasks", json={"title": "Task A"})
+    r2 = user_client.post("/tasks", json={"title": "Task B"})
     task_id = r2.json()["id"]
 
-    r = client.get(f"/tasks/{task_id}")
+    r = user_client.get(f"/tasks/{task_id}")
     assert r.status_code == 200
     assert r.json()["title"] == "Task B"
 
 
-def test_get_task_not_found(client):
-    r = client.get("/tasks/9999")
+def test_get_task_not_found(user_client):
+    r = user_client.get("/tasks/9999")
     assert r.status_code == 404
     assert r.json()["detail"] == "Task not found"
 
 
-def test_update_task(client):
-    r = client.post("/tasks", json={"title": "Task A"})
+def test_update_task(user_client):
+    r = user_client.post("/tasks", json={"title": "Task A"})
     task_id = r.json()["id"]
 
-    r = client.put(f"/tasks/{task_id}", json={"done": True})
+    r = user_client.put(f"/tasks/{task_id}", json={"done": True})
     assert r.status_code == 200
     assert r.json()["done"] is True
     assert r.json()["title"] == "Task A"
 
 
-def test_delete_task(client):
-    r = client.post("/tasks", json={"title": "Task A"})
+def test_delete_task(user_client):
+    r = user_client.post("/tasks", json={"title": "Task A"})
     task_id = r.json()["id"]
 
-    r = client.delete(f"/tasks/{task_id}")
+    r = user_client.delete(f"/tasks/{task_id}")
     assert r.status_code == 204
 
-    assert client.get("/tasks").json() == []
+    assert user_client.get("/tasks").json() == []
