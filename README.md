@@ -15,13 +15,13 @@ A REST API for managing tasks, built with FastAPI, with user registration and JW
 | `POST` | `/register` | Create a user |
 | `POST` | `/login` | Get an access token, valid for 30 minutes |
 | `GET` | `/me` | Current user (needs a token) |
-| `GET` | `/tasks` | List all tasks |
+| `GET` | `/tasks` | List your tasks |
 | `GET` | `/tasks/{id}` | Get one task |
 | `POST` | `/tasks` | Create a task |
 | `PUT` | `/tasks/{id}` | Update a task |
 | `DELETE` | `/tasks/{id}` | Delete a task |
 
-The task endpoints do not need a token yet, and tasks are shared between all users.
+The task endpoints need a token. Users can only see and change their own tasks; anyone else's task returns `404`.
 
 ## Security
 
@@ -60,4 +60,4 @@ docker run -p 8000:8000 -e SECRET_KEY=$(openssl rand -hex 32) fastapi-demo
 pytest
 ```
 
-12 tests cover the task endpoints, error responses, login and token checks. They use a separate test database and run in CI on every push to `main`.
+The tests cover the task endpoints, access rules, error responses, registration, login and tokens. The approach is described in the [test plan](docs/test-plan.md). They use a separate test database and run in CI on every push to `main`.
