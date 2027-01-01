@@ -12,8 +12,14 @@ if not SECRET_KEY:
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
+MAX_PASSWORD_BYTES = 72  # bcrypt ignores everything after this
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+def is_supported_password(password: str) -> bool:
+    """Check that bcrypt can use the whole password."""
+    return len(password.encode()) <= MAX_PASSWORD_BYTES and "\0" not in password
 
 
 def hash_password(password: str) -> str:
@@ -23,7 +29,7 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain: str, hashed: str) -> bool:
     """Verify a plain password against a hash."""
-    return pwd_context.verify(plain, hashed)
+    return is_supported_password(plain) and pwd_context.verify(plain, hashed)
 
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
