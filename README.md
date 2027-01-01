@@ -4,7 +4,7 @@
 
 A REST API for managing tasks, built with FastAPI, with user registration and JWT login.
 
-**Live demo:** [fastapi-demo-hbqh.onrender.com/docs](https://fastapi-demo-hbqh.onrender.com/docs). It runs on a free server that sleeps when idle, so the first request can take about a minute.
+**Live demo:** [fastapi-demo-hbqh.onrender.com/docs](https://fastapi-demo-hbqh.onrender.com/docs). It runs on a free server that sleeps when idle, so the first request can take about a minute. Accounts and tasks are deleted whenever it restarts, so please do not use real data.
 
 ## Endpoints
 
