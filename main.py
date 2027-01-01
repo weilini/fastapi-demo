@@ -1,14 +1,17 @@
 """Task Manager API — FastAPI with SQLAlchemy + SQLite + JWT auth."""
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Path, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy.orm import Session
 
 from auth import (
     create_access_token,
     decode_access_token,
     hash_password,
+    is_supported_password,
     verify_password,
 )
 from database import Base, SessionLocal, engine
@@ -22,13 +25,20 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
 # --- Pydantic models ---
 
+MAX_TASK_ID = 2**63 - 1  # largest integer SQLite can store
+
+TaskTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
+
+
 class TaskCreate(BaseModel):
-    title: str
+    title: TaskTitle
     done: bool = False
 
 
 class TaskUpdate(BaseModel):
-    title: str | None = None
+    title: TaskTitle | None = None
     done: bool | None = None
 
 
@@ -43,6 +53,13 @@ class TaskResponse(BaseModel):
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=50)
     password: str = Field(min_length=8)
+
+    @field_validator("password")
+    @classmethod
+    def password_works_with_bcrypt(cls, value: str) -> str:
+        if not is_supported_password(value):
+            raise ValueError("Password is longer than 72 bytes or has a null character")
+        return value
 
 
 class UserResponse(BaseModel):
@@ -91,7 +108,7 @@ def get_current_user(
 
 
 def get_own_task(
-    task_id: int,
+    task_id: Annotated[int, Path(le=MAX_TASK_ID)],
     current_user: UserDB = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> TaskDB:
