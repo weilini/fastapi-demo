@@ -23,6 +23,30 @@ A REST API for managing tasks, built with FastAPI, with user registration and JW
 
 The task endpoints need a token. Users can only see and change their own tasks; anyone else's task returns `404`.
 
+## Testing
+
+I tested this API the way I would test a product at work: I wrote a [test plan](docs/test-plan.md) based on risk, explored the API by hand, reported what I found, and fixed each defect with tests that failed before the change.
+
+| Defect | Severity | Fix |
+|---|---|---|
+| [Tasks could be read, changed and deleted without logging in](https://github.com/weilini/fastapi-demo/issues/1) | Critical | [#3](https://github.com/weilini/fastapi-demo/pull/3) |
+| [Accounts could have an empty username and password](https://github.com/weilini/fastapi-demo/issues/2) | High | [#4](https://github.com/weilini/fastapi-demo/pull/4) |
+| [Only the first 72 bytes of a password were checked](https://github.com/weilini/fastapi-demo/issues/6) | Medium | [#8](https://github.com/weilini/fastapi-demo/pull/8) |
+| [Task titles could be empty or too long](https://github.com/weilini/fastapi-demo/issues/5) | Medium | [#8](https://github.com/weilini/fastapi-demo/pull/8) |
+| [Unusual input caused server errors](https://github.com/weilini/fastapi-demo/issues/7) | Medium | [#8](https://github.com/weilini/fastapi-demo/pull/8) |
+
+The automated tests run in CI on every push and pull request to `main`, using a separate test database:
+
+| File | What it covers |
+|---|---|
+| `test_main.py` | Basic task operations and error responses |
+| `test_auth.py` | Registration, login, and valid, expired and forged tokens |
+| `test_task_access.py` | What the owner, another user and someone not logged in can do |
+| `test_registration_rules.py` | Username and password length limits |
+| `test_input_limits.py` | Task titles, password size in bytes, and very large ids |
+
+Run them with `pytest`. They do not need a `SECRET_KEY`.
+
 ## Security
 
 - Passwords are stored as bcrypt hashes.
@@ -53,11 +77,3 @@ With Docker:
 docker build -t fastapi-demo .
 docker run -p 8000:8000 -e SECRET_KEY=$(openssl rand -hex 32) fastapi-demo
 ```
-
-## Tests
-
-```bash
-pytest
-```
-
-The tests cover the task endpoints, access rules, error responses, registration, login and tokens. The approach is described in the [test plan](docs/test-plan.md). They use a separate test database and run in CI on every push to `main`.
